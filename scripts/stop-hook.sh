@@ -35,7 +35,9 @@ lock_state || exit 0
 STOP_REASON="$(printf '%s' "$RAW_INPUT" | json_raw reason)"
 [[ -z "$STOP_REASON" || "$STOP_REASON" == "end_turn" ]] || exit 0
 
-# Antigravity also stops on a system error, and while background tasks still run (fullyIdle false). Its terminationReason values are not documented reliably (live: NO_TOOL_CALL), so it is not used.
+# Antigravity also stops on a system error, a user cancel (terminationReason USER_CANCELED) and while background tasks still run (fullyIdle false). Only NO_TOOL_CALL is a finished turn.
+TERMINATION_REASON="$(printf '%s' "$RAW_INPUT" | json_raw terminationReason)"
+[[ -z "$TERMINATION_REASON" || "$TERMINATION_REASON" == NO_TOOL_CALL ]] || exit 0
 [[ -z "$(printf '%s' "$RAW_INPUT" | json_raw error)" ]] || exit 0
 [[ ! "$RAW_INPUT" =~ \"fullyIdle\"[[:space:]]*:[[:space:]]*false ]] || exit 0
 

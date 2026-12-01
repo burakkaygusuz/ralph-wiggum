@@ -11,14 +11,5 @@
     "ralph-wiggum",
     "autonomous-loop"
   ],
-  "extensions": {
-    "com.anthropic.claude-code": {
-      "hooks": "./hooks/hooks.json",
-      "commands": "./commands"
-    },
-    "com.anysphere.cursor": {
-      "hooks": "./hooks/cursor-hooks.json",
-      "rules": "./rules"
-    }
-  }
+  "hooks": "./hooks/hooks.json"
 }
