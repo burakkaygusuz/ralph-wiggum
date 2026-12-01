@@ -24,24 +24,30 @@ check_state_safe() {
 LOCK_HELD=""
 acquire_lock() {
   local lock="$STATE_DIR/.lock"
-  local tries=0
+  local tries=0 owner="" cur
   while :; do
     # noclobber makes bash create the file with O_EXCL. mkdir is not a safe lock: uutils mkdir 0.10 (Ubuntu 26.04) lets two racing calls both succeed.
-    (set -o noclobber; : > "$lock") 2>/dev/null && break
+    (set -o noclobber; printf '%s' "$$" > "$lock") 2>/dev/null && break
     [[ -d "$STATE_DIR" ]] || return 1
+    cur="$(cat "$lock" 2>/dev/null || true)"
+    [[ "$cur" == "$owner" ]] || { owner="$cur"; tries=0; } # a new owner restarts the stale timer
     sleep 0.05
     tries=$((tries + 1))
     if [ "$tries" -ge $((LOCK_WAIT * 20)) ]; then # 20 tries per second
-      rm -rf "$lock" 2>/dev/null || true
-      (set -o noclobber; : > "$lock") 2>/dev/null || true # exclusive here too: a plain > follows a planted symlink
-      break
+      # One waiter at a time re-checks and removes a stale lock, so no waiter removes a lock another waiter just took.
+      # shortcut: a waiter killed between these lines leaves .lock.takeover and blocks later takeovers; cancel-ralph.sh clears it.
+      if (set -o noclobber; : > "$lock.takeover") 2>/dev/null; then
+        [[ "$(cat "$lock" 2>/dev/null || true)" != "$owner" ]] || rm -rf "$lock" 2>/dev/null || true
+        rm -f "$lock.takeover"
+      fi
+      tries=0
     fi
   done
-  LOCK_HELD=1
+  LOCK_HELD=$$
 }
 
 release_lock() {
-  [[ -z "$LOCK_HELD" ]] || rm -rf "$STATE_DIR/.lock" 2>/dev/null || true
+  [[ -z "$LOCK_HELD" || "$(cat "$STATE_DIR/.lock" 2>/dev/null)" != "$LOCK_HELD" ]] || rm -f "$STATE_DIR/.lock" 2>/dev/null || true
   LOCK_HELD=""
 }
 

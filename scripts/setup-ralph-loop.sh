@@ -40,6 +40,7 @@ STATE_FILE="$STATE_DIR/state.env"
 PLAN_FILE="$STATE_DIR/fix_plan.md"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib/state.sh"
+source "$SCRIPT_DIR/lib/step.sh"
 
 MAX_ITERATIONS=$DEFAULT_MAX_ITERATIONS
 TEST_CMD=""
@@ -86,7 +87,8 @@ fi
 BASE_COMMIT="$(git rev-parse --verify -q HEAD)" || { echo "Error: Ralph loop needs a commit as its baseline for the test integrity guard." >&2; exit 3; }
 
 mkdir -p "$STATE_DIR"
-[[ "$FORCE" = false ]] || rm -rf "$STATE_DIR/.lock"
+trap release_lock EXIT
+acquire_lock || exit 1
 
 rm -f "$PLAN_FILE" # replace a planted symlink instead of writing through it
 cat <<EOF > "$PLAN_FILE"
