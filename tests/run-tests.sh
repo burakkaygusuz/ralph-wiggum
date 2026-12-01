@@ -490,6 +490,9 @@ test_antigravity_payload() {
   test -z "$out"
   grep -q "^ITERATION=1$" .ralph/state.env
   echo '- [ ] open item' >> .ralph/fix_plan.md
+  out=$(cd "$elsewhere" && echo "{\"terminationReason\": \"USER_CANCELED\", \"error\": \"\", \"fullyIdle\": true, \"conversationId\": \"c1\", \"workspacePaths\": [\"$repo\"]}" | "$ROOT/scripts/stop-hook.sh" antigravity)
+  test -z "$out"
+  grep -q "^ITERATION=1$" .ralph/state.env
   out=$(cd "$elsewhere" && echo "{\"terminationReason\": \"NO_TOOL_CALL\", \"error\": \"\", \"fullyIdle\": true, \"conversationId\": \"c1\", \"workspacePaths\": [\"$repo\"]}" | "$ROOT/scripts/stop-hook.sh" antigravity)
   jq -e '.decision == "continue" and (.reason | length > 0) and (has("followup_message") | not)' <<< "$out" >/dev/null
   grep -q "^SESSION_ID=.*c1" .ralph/state.env
@@ -946,9 +949,11 @@ test_cli_help_exits_zero() {
   test ! -e .ralph
 }
 
-test_copilot_hooks_layout() {
-  jq -e '.version == 1 and (.hooks.Stop[0].bash | contains("stop-hook.sh"))' "$ROOT/com.github.copilot/hooks/hooks.json" >/dev/null
-  jq -e '.extensions | has("com.github.copilot") | not' "$ROOT/plugin.json" >/dev/null
+test_root_manifest_hooks() {
+  # Without $schema, Copilot reads the root plugin.json as a legacy manifest: hooks come from its hooks field,
+  # and a legacy "extensions" field means extension directory paths. Grok's TUI reads this manifest first too,
+  # and rejects a hook file without Claude's nested "hooks" groups.
+  jq -e '(has("extensions") | not) and .hooks == "./hooks/hooks.json"' "$ROOT/plugin.json" >/dev/null
   # Codex 0.166.0 loads no plugin hooks when the root manifest declares $schema (tested live).
   jq -e 'has("$schema") | not' "$ROOT/plugin.json" >/dev/null
 }
@@ -960,7 +965,6 @@ test_hook_timeouts_cover_lock_and_test() {
   for f in hooks/hooks.json hooks/cursor-hooks.json hooks.json; do
     jq -e --argjson n "$need" '[.. | objects | .timeout? | numbers] | length > 0 and all(. > $n)' "$ROOT/$f" >/dev/null
   done
-  jq -e --argjson n "$need" '.hooks.Stop[0].timeoutSec > $n' "$ROOT/com.github.copilot/hooks/hooks.json" >/dev/null
 }
 
 test_cli_unknown_option_exits_2() {
@@ -1170,7 +1174,7 @@ run_test "Unknown Option Is Rejected" test_unknown_option_is_rejected
 run_test "Setup --help Exits 0 And Creates No State" test_setup_help_exits_zero
 run_test "CLI --help Exits 0 And Creates No State" test_cli_help_exits_zero
 run_test "CLI Unknown Option Exits 2" test_cli_unknown_option_exits_2
-run_test "Copilot Hooks Live In The Namespace Directory" test_copilot_hooks_layout
+run_test "Root Manifest Points Copilot And Grok At The Claude Hooks" test_root_manifest_hooks
 run_test "Hook Timeouts Exceed Lock Wait Plus Test Timeout" test_hook_timeouts_cover_lock_and_test
 run_test "Setup Reads --help Only As First Argument" test_setup_help_only_as_first_arg
 run_test "Cancel --help Exits 0 And Keeps State" test_cancel_help_keeps_state

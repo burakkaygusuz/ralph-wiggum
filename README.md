@@ -17,7 +17,7 @@ Ralph Wiggum is a plugin that implements Geoffrey Huntley's [Ralph Technique](ht
 /ralph-loop "Implement JWT auth in src/auth/ and make all tests pass." --test-cmd "npm test"
 ```
 
-Stop at any time with `/cancel-ralph`. Other agents: see [Installation](#installation) and [Host Status](#host-status).
+Stop at any time with `/cancel-ralph`. Other agents: see [Installation](#installation).
 
 ## Why Use?
 
@@ -25,7 +25,7 @@ Stop at any time with `/cancel-ralph`. Other agents: see [Installation](#install
 - **Safety cap:** At most 10 iterations by default (`--max-iterations`). A test integrity guard blocks completion when test files were deleted.
 - **Zero dependencies:** Bash with POSIX `sed` and `awk`. No Python, Node.js or package installs.
 - **Git-clean:** State lives in `.ralph/`, which setup adds to `.git/info/exclude`. Your `.gitignore` stays untouched.
-- **Six agents:** Claude Code, Grok Build, Cursor, OpenAI Codex, Google Antigravity and GitHub Copilot. See [Host Status](#host-status) for what was verified.
+- **Six agents:** Claude Code, Grok Build, Cursor, OpenAI Codex, Google Antigravity and GitHub Copilot.
 
 ---
 
@@ -72,18 +72,11 @@ No stop hook ships. Use `ralph-cli.sh` (see [Headless CLI](#headless-cli)).
 
 ---
 
-## Host Status
-
-| Host            | Run live                                           | Notes                                                                                                                         |
-| :-------------- | :------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------- |
-| **Claude Code** | Install, loop, cancel                              | The only fully verified host.                                                                                                 |
-| **Antigravity** | Install, full headless loop, cancel (`agy` 1.4.12) | The hook skips stops that carry an `error` or have `fullyIdle` false.                  |
-| **Codex**       | Setup, cancel, stop hook in `codex exec` (0.166.0) | The hook ran after trust. A `$schema` field in the root `plugin.json` makes Codex load no plugin hooks, so the file omits it. |
-| **Cursor**      | No                                                 | Follows the Cursor plugin docs.                                                        |
-| **Grok Build**  | No                                                 | Follows the Grok hook docs. The hook skips session-end stops. Grok ends a turn after 8 continuations.                    |
-| **Copilot**     | No                                                 | Hooks live in `com.github.copilot/hooks/hooks.json`.                        |
+## When the Loop Ends
 
 On every host the loop ends in one of two cases. First, `--test-cmd` passes (or none is set), every plan item is checked and no test file was deleted. Second, the iteration limit is reached.
+
+Claude Code, Grok Build and Copilot let a stop hook continue a turn at most 8 times in a row (Claude Code resets the count when the agent calls a tool). Antigravity has its own limit. When a host ends the turn this way, the loop state stays: send any message to resume, or use the [Headless CLI](#headless-cli).
 
 ---
 
@@ -101,13 +94,13 @@ On every host the loop ends in one of two cases. First, `--test-cmd` passes (or 
 
 Run `<plugin-dir>/scripts/setup-ralph-loop.sh --help` for the usage text and exit codes.
 
-| Flag                          |  Required  | Description                                                                                                                                                             |
-| :---------------------------- | :--------: | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PROMPT`                      |  **Yes**   | The task, constraints and goal.                                                                                                                                         |
-| `--max-iterations <N>`        | _Optional_ | Iteration limit (default 10, 0 = unlimited).                                                                                                                            |
-| `--test-cmd <COMMAND>`        | _Optional_ | Runs from the repo root on every turn (120 s limit if `timeout` or `gtimeout` is installed). The hook accepts completion only when it exits 0. Strongly recommended: without it the loop ends as soon as every item is checked.                          |
-| `--prompt-file <PATH>`        | _Optional_ | Read the task from a file (relative to the current directory). Use it for quotes or shell syntax. Not with `PROMPT`. Setup script only; `/ralph-loop` does not take it. |
-| `--force`                     | _Optional_ | Replace the state of an active loop.                                                                                                                                    |
+| Flag                   |  Required  | Description                                                                                                                                                                                                                     |
+| :--------------------- | :--------: | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PROMPT`               |  **Yes**   | The task, constraints and goal.                                                                                                                                                                                                 |
+| `--max-iterations <N>` | _Optional_ | Iteration limit (default 10, 0 = unlimited).                                                                                                                                                                                    |
+| `--test-cmd <COMMAND>` | _Optional_ | Runs from the repo root on every turn (120 s limit if `timeout` or `gtimeout` is installed). The hook accepts completion only when it exits 0. Strongly recommended: without it the loop ends as soon as every item is checked. |
+| `--prompt-file <PATH>` | _Optional_ | Read the task from a file (relative to the current directory). Use it for quotes or shell syntax. Not with `PROMPT`. Setup script only; `/ralph-loop` does not take it.                                                         |
+| `--force`              | _Optional_ | Replace the state of an active loop.                                                                                                                                                                                            |
 
 ---
 
