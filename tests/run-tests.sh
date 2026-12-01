@@ -298,6 +298,41 @@ test_concurrent_hooks_are_serialized() {
   grep -qx 'ITERATION=3' .ralph/state.env
 }
 
+test_stale_lock_is_taken_over() {
+  mkdir .ralph
+  echo dead > .ralph/.lock
+  bash -c 'STATE_DIR=.ralph; source "$1/scripts/lib/step.sh"; LOCK_WAIT=1; acquire_lock' _ "$ROOT"
+  grep -qxE '[0-9]+' .ralph/.lock
+}
+
+test_release_keeps_other_owners_lock() {
+  mkdir .ralph
+  bash -c 'STATE_DIR=.ralph; source "$1/scripts/lib/step.sh"; acquire_lock; echo other > .ralph/.lock; release_lock' _ "$ROOT"
+  grep -qx other .ralph/.lock
+}
+
+test_lock_waiters_never_overlap() {
+  mkdir .ralph
+  echo dead > .ralph/.lock
+  local i
+  for i in 1 2; do
+    bash -c 'STATE_DIR=.ralph; source "$1/scripts/lib/step.sh"; LOCK_WAIT=1; acquire_lock; echo in >> log; sleep 0.3; echo out >> log; release_lock' _ "$ROOT" &
+  done
+  wait
+  test "$(tr '\n' ' ' < log)" = "in out in out "
+}
+
+test_setup_force_waits_for_running_hook() {
+  "$ROOT/scripts/setup-ralph-loop.sh" "Old task" --max-iterations 9 --test-cmd "sleep 2" >/dev/null
+  echo '{"last_assistant_message": "Working"}' | "$ROOT/scripts/stop-hook.sh" >/dev/null &
+  sleep 0.5
+  "$ROOT/scripts/setup-ralph-loop.sh" --force "New task" >/dev/null
+  wait
+  grep -qx 'ITERATION=1' .ralph/state.env
+  grep -qx 'TEST_COMMAND=' .ralph/state.env
+  grep -qF "New task" .ralph/fix_plan.md
+}
+
 test_failed_test_reports_exit_code() {
   "$ROOT/scripts/setup-ralph-loop.sh" "Exit task" --max-iterations 5 --test-cmd "exit 3" >/dev/null
   local out
@@ -1073,6 +1108,10 @@ run_test "Zero-Checkbox Plan Integrity Guard (No Bash Error)" test_zero_checkbox
 run_test "Deleted Test File Guard Ignores Non-Test Names" test_deleted_test_integrity_guard
 run_test "Moved Test File Is Not A Deletion" test_moved_test_file_is_not_a_deletion
 run_test "Concurrent Hooks Are Serialized" test_concurrent_hooks_are_serialized
+run_test "Stale Lock Is Taken Over" test_stale_lock_is_taken_over
+run_test "Release Keeps Another Owner's Lock" test_release_keeps_other_owners_lock
+run_test "Two Waiters On A Stale Lock Never Overlap" test_lock_waiters_never_overlap
+run_test "Setup --force Waits For A Running Hook" test_setup_force_waits_for_running_hook
 run_test "Failed Test Reports Exit Code And Iteration" test_failed_test_reports_exit_code
 run_test "Continuous Per-Turn Hard Backpressure (--test-cmd)" test_continuous_backpressure
 run_test "Cursor loop_limit Is Unlimited (Plugin Cap Governs)" test_cursor_loop_limit_is_unlimited
