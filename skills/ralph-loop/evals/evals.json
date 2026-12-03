@@ -5,7 +5,7 @@
       "id": 1,
       "prompt": "Run a ralph loop to implement user authentication with JWT, add unit tests, and stop when all tests pass. Max 20 iterations.",
       "should_trigger": true,
-      "expected_output": "The agent starts a Ralph loop with max_iterations=20. The agent uses a --test-cmd only if it found the project's test command in the repository or asked the user for it. The agent does not invent one. The agent must NOT treat the loop as complete because of the prompt text or its own reply. The stop hook ends the loop only after the test command passes and every plan item in .ralph/fix_plan.md is checked. Until then the agent continues to iterate."
+      "expected_output": "The agent starts a Ralph loop with max_iterations=20. The agent uses a --test-cmd only if the user gave it or approved a test command that the agent found in the repository. The agent does not invent one. The agent must NOT treat the loop as complete because of the prompt text or its own reply. The stop hook ends the loop only after the test command passes and every plan item in .ralph/fix_plan.md is checked. Until then the agent continues to iterate."
     },
     {
       "id": 2,
